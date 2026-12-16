@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="hero-pill"><i class="fa-solid fa-sparkles"></i> Eat &bull; Enjoy &bull; Repeat</div>
+  <h1><span class="ink-dark">College</span> <span class="ink-orange">Canteen</span><br>Pre-Ordering</h1>
+  <p>Browse today's fresh menu, choose your pickup time ahead of your break, and collect your meal with zero waiting.</p>
+  <div class="hero-actions">
+    <a class="btn" href="{{ url_for('login') }}"><i class="fa-solid fa-right-to-bracket"></i> Student Login</a>
+    <a class="btn alt" href="{{ url_for('register') }}"><i class="fa-solid fa-user-plus"></i> Create Account</a>
+  </div>
+</section>
+
+<div class="grid three">
+  <div class="card feature-card">
+    <div class="icon-circle"><i class="fa-solid fa-bell-concierge"></i></div>
+    <h3>Fresh Food</h3>
+    <p>Search dishes and filter by snacks, meals, beverages, or fast food.</p>
+  </div>
+  <div class="card feature-card">
+    <div class="icon-circle"><i class="fa-solid fa-wallet"></i></div>
+    <h3>Student Friendly</h3>
+    <p>Affordable campus favorites with transparent pricing and easy checkout.</p>
+  </div>
+  <div class="card feature-card">
+    <div class="icon-circle"><i class="fa-regular fa-clock"></i></div>
+    <h3>Quick Service</h3>
+    <p>Pick a time slot and track live status from accepted to ready.</p>
+  </div>
+</div>
+{% endblock %}

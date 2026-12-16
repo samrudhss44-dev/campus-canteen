@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}College Canteen{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body style="--bg-photo: url('{{ url_for('static', filename='images/canteen-bg.jpg') }}');">
+<header class="navbar">
+  <nav class="nav-inner">
+    <a class="brand" href="{{ url_for('menu') if session.role == 'student' else (url_for('admin_dashboard') if session.role == 'admin' else url_for('index')) }}">
+      <span class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 64 56" width="22" height="20" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 35V28c-6-1.5-10-6.5-10-12.5C8 9.2 13.4 4 20 4c3 0 5.7 1.1 7.8 2.9C29.1 5.1 30.5 4 32 4s2.9 1.1 4.2 2.9C38.3 5.1 41 4 44 4c6.6 0 12 5.2 12 11.5 0 6-4 11-10 12.5v7"/>
+          <path d="M16 35h32v8c0 2-1.5 3.5-3.5 3.5h-25C17.5 46.5 16 45 16 43v-8z"/>
+          <path d="M12 52c13-4 27-4 40 0"/>
+        </svg>
+      </span>
+      <span class="brand-wordmark">
+        <span class="ink-dark">College</span> <span class="ink-orange">Canteen</span>
+      </span>
+    </a>
+    <div class="links">
+    {% if session.role == 'student' %}
+      <a href="{{ url_for('menu') }}" class="{{ 'active' if request.endpoint == 'menu' }}">
+        <i class="fa-solid fa-bowl-rice"></i> Menu
+      </a>
+      <a href="{{ url_for('my_orders') }}" class="{{ 'active' if request.endpoint in ['my_orders', 'confirmation'] }}">
+        <i class="fa-solid fa-receipt"></i> My Orders
+      </a>
+      <a href="{{ url_for('cart') }}" class="nav-cart {{ 'active' if request.endpoint == 'cart' }}">
+        <i class="fa-solid fa-bag-shopping"></i> Cart
+        <span class="cart-badge">{{ cart_count }}</span>
+      </a>
+      <a href="{{ url_for('logout') }}" class="nav-logout" title="Logout">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+      </a>
+    {% elif session.role == 'admin' %}
+      <a href="{{ url_for('admin_dashboard') }}" class="{{ 'active' if request.endpoint == 'admin_dashboard' }}">
+        <i class="fa-solid fa-chart-pie"></i> Dashboard
+      </a>
+      <a href="{{ url_for('admin_foods') }}" class="{{ 'active' if request.endpoint in ['admin_foods', 'food_form'] }}">
+        <i class="fa-solid fa-burger"></i> Food Items
+      </a>
+      <a href="{{ url_for('admin_orders') }}" class="{{ 'active' if request.endpoint == 'admin_orders' }}">
+        <i class="fa-solid fa-clipboard-list"></i> Orders
+      </a>
+      <a href="{{ url_for('logout') }}" class="nav-logout">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+      </a>
+    {% else %}
+      <a href="{{ url_for('login') }}" class="{{ 'active' if request.endpoint == 'login' }}">Student Login</a>
+      <a href="{{ url_for('register') }}" class="nav-cta {{ 'active' if request.endpoint == 'register' }}">Register</a>
+      <a href="{{ url_for('admin_login') }}" class="{{ 'active' if request.endpoint == 'admin_login' }}">
+        <i class="fa-solid fa-user-shield"></i> Admin
+      </a>
+    {% endif %}
+    </div>
+  </nav>
+</header>
+
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+  <div class="toast-stack" id="toast-stack">
+    {% for m in messages %}
+      <div class="flash" role="status">
+        <span class="flash-icon"><i class="fa-solid fa-circle-check"></i></span>
+        <span class="flash-text">{{ m }}</span>
+        <button type="button" class="flash-close" onclick="this.parentElement.remove()" aria-label="Dismiss">&times;</button>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endwith %}
+
+<main class="container">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <span>College Canteen &bull; Eat &bull; Enjoy &bull; Repeat</span>
+</footer>
+
+<script>
+  setTimeout(() => {
+    document.querySelectorAll('#toast-stack .flash').forEach((el) => {
+      el.classList.add('hiding');
+      setTimeout(() => el.remove(), 260);
+    });
+  }, 3800);
+
+  document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const inp = btn.parentElement.querySelector('input');
+      const icon = btn.querySelector('i');
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      icon.classList.toggle('fa-eye', !show);
+      icon.classList.toggle('fa-eye-slash', show);
+    });
+  });
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<form class="card form" method="post" enctype="multipart/form-data">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+    <h2 style="margin:0;">{{ 'Edit' if food else 'Add' }} Food Item</h2>
+    <a class="sm-link" href="{{ url_for('admin_foods') }}">Cancel</a>
+  </div>
+  <div class="field">
+    <label for="food_name">Food name</label>
+    <input id="food_name" name="food_name" placeholder="e.g. Masala Dosa" value="{{ food.food_name if food }}" required>
+  </div>
+  <div class="field">
+    <label for="description">Description</label>
+    <input id="description" name="description" placeholder="Short description" value="{{ food.description if food }}">
+  </div>
+  <div class="field">
+    <label for="price">Price (₹)</label>
+    <input id="price" type="number" step="0.01" min="0" name="price" placeholder="50.00" value="{{ food.price if food }}" required>
+  </div>
+  <div class="field">
+    <label for="category">Category</label>
+    <select id="category" name="category">{% for c in categories %}<option {{ 'selected' if food and food.category == c }}>{{ c }}</option>{% endfor %}</select>
+  </div>
+  <div class="field">
+    <label for="availability">Availability</label>
+    <select id="availability" name="availability">
+      <option {{ 'selected' if food and food.availability == 'Available' }}>Available</option>
+      <option {{ 'selected' if food and food.availability == 'Out of Stock' }}>Out of Stock</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="image">Image (optional)</label>
+    <input id="image" type="file" name="image" accept="image/*">
+  </div>
+  <button class="btn full"><i class="fa-solid fa-floppy-disk"></i> Save Item</button>
+</form>
+{% endblock %}

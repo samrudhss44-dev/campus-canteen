@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Manage Food Items</h2>
+    <p class="subtitle">Add dishes, update prices, or toggle stock availability.</p>
+  </div>
+  <a class="btn" href="{{ url_for('food_form') }}"><i class="fa-solid fa-plus"></i> Add Food Item</a>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Category</th><th>Price</th><th>Availability</th><th class="right">Actions</th></tr>
+    </thead>
+    <tbody>
+    {% for f in foods %}
+      <tr>
+        <td><b>{{ f.food_name }}</b></td>
+        <td><span class="tag">{{ f.category }}</span></td>
+        <td class="price">₹{{ '%.2f'|format(f.price) }}</td>
+        <td>
+          <form class="inline" method="post" action="{{ url_for('toggle_food', food_id=f.food_id) }}">
+            <button class="sm {{ 'green-btn' if f.availability == 'Available' else 'red-btn' }}">
+              <i class="fa-solid {{ 'fa-circle-check' if f.availability == 'Available' else 'fa-circle-xmark' }}"></i>
+              {{ f.availability }}
+            </button>
+          </form>
+        </td>
+        <td class="right">
+          <a class="sm-link" href="{{ url_for('food_form', food_id=f.food_id) }}"><i class="fa-solid fa-pen"></i> Edit</a>
+          <form class="inline" method="post" action="{{ url_for('delete_food', food_id=f.food_id) }}" onsubmit="return confirm('Delete this item?')">
+            <button class="sm red-btn" title="Delete"><i class="fa-solid fa-trash"></i></button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

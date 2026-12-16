@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Your Cart</h2>
+    <p class="subtitle">Adjust quantities and pick a convenient pickup time.</p>
+  </div>
+  <a class="chip" href="{{ url_for('menu') }}"><i class="fa-solid fa-arrow-left"></i> Add More Items</a>
+</div>
+
+{% if items %}
+<div class="cart-layout">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Item</th><th>Price</th><th>Quantity</th><th>Subtotal</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for i in items %}
+        <tr>
+          <td>
+            <b>{{ i.food.food_name }}</b>
+            {% if i.food.availability != 'Available' %}<span class="badge bad">Out of Stock</span>{% endif %}
+          </td>
+          <td>₹{{ '%.2f'|format(i.food.price) }}</td>
+          <td>
+            <div class="qty-box">
+              <form class="inline" method="post" action="{{ url_for('update_cart', food_id=i.food.food_id, action='dec') }}"><button class="sm" aria-label="Decrease">−</button></form>
+              <span class="qty-num">{{ i.qty }}</span>
+              <form class="inline" method="post" action="{{ url_for('update_cart', food_id=i.food.food_id, action='inc') }}"><button class="sm" aria-label="Increase">+</button></form>
+            </div>
+          </td>
+          <td class="price">₹{{ '%.2f'|format(i.sub) }}</td>
+          <td class="right">
+            <form class="inline" method="post" action="{{ url_for('update_cart', food_id=i.food.food_id, action='remove') }}">
+              <button class="sm red-btn" title="Remove"><i class="fa-solid fa-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th colspan="3" class="right">Total Payable</th>
+          <th colspan="2" class="price" style="font-size:1.15rem;">₹{{ '%.2f'|format(total) }}</th>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <form class="card form" method="post" action="{{ url_for('checkout') }}">
+    <h3>Pickup Details</h3>
+    <p class="form-sub">Choose when you'll arrive at the counter.</p>
+
+    <div class="field">
+      <label>Quick pickup slots</label>
+      <div class="time-presets" id="time-presets">
+        <button type="button" class="time-chip" data-mins="15">+15 min</button>
+        <button type="button" class="time-chip" data-mins="30">+30 min</button>
+        <button type="button" class="time-chip" data-mins="45">+45 min</button>
+        <button type="button" class="time-chip" data-mins="60">+1 hr</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="pickup_time">Preferred pickup time</label>
+      <input id="pickup_time" type="time" name="pickup_time" required>
+    </div>
+
+    <div class="counter-note">
+      <i class="fa-solid fa-wallet"></i>
+      <span>Pay at the canteen counter upon collection.</span>
+    </div>
+
+    <button class="btn full"><i class="fa-solid fa-check"></i> Place Order &bull; ₹{{ '%.2f'|format(total) }}</button>
+  </form>
+</div>
+{% else %}
+<div class="card empty-state">
+  <div class="icon-circle"><i class="fa-solid fa-basket-shopping"></i></div>
+  <h3>Your cart is empty</h3>
+  <p>Add something tasty from the menu to get started.</p>
+  <a class="btn" href="{{ url_for('menu') }}"><i class="fa-solid fa-utensils"></i> Browse Menu</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const timeInput = document.getElementById('pickup_time');
+  const presets = document.querySelectorAll('.time-chip');
+  function formatPlus(mins) {
+    const d = new Date(Date.now() + mins * 60000);
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  if (timeInput && !timeInput.value) {
+    timeInput.value = formatPlus(15);
+    if (presets[0]) presets[0].classList.add('active');
+  }
+  presets.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      presets.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      timeInput.value = formatPlus(parseInt(btn.dataset.mins, 10));
+    });
+  });
+</script>
+{% endblock %}

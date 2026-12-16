@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="auth-split">
+  {% include "_brand_panel.html" %}
+  <form class="auth-form-card" method="post">
+    <div class="center">
+      <div class="auth-tile"><i class="fa-solid fa-user-shield"></i></div>
+      <h2>Admin Login</h2>
+      <p class="form-sub">Manage canteen menu items and incoming orders.</p>
+    </div>
+
+    <div class="field">
+      <label for="email">Admin email</label>
+      <div class="input-icon">
+        <i class="fa-regular fa-envelope"></i>
+        <input id="email" type="email" name="email" placeholder="admin@canteen.com" required>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="password">Password</label>
+      <div class="input-icon">
+        <i class="fa-solid fa-lock"></i>
+        <input id="password" type="password" name="password" placeholder="Enter admin password" required>
+        <button type="button" class="pw-toggle" data-toggle-pw aria-label="Toggle password visibility">
+          <i class="fa-regular fa-eye"></i>
+        </button>
+      </div>
+    </div>
+
+    <button class="btn full"><i class="fa-solid fa-right-to-bracket"></i> Sign In</button>
+    <p class="center subtitle">Student? <a href="{{ url_for('login') }}">Go to Student Login</a></p>
+  </form>
+</div>
+{% endblock %}

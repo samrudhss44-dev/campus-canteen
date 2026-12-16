@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block content %}
+{% set cat_icons = {'Snacks': 'fa-cookie-bite', 'Meals': 'fa-bowl-food', 'Beverages': 'fa-mug-hot', 'Fast Food': 'fa-burger'} %}
+
+<section class="menu-banner">
+  <div>
+    <h2>Welcome back, {{ session.name }}</h2>
+    <p>Pick your favorites, choose a pickup slot, and skip the canteen line.</p>
+  </div>
+  <div class="menu-banner-stats">
+    <span class="banner-pill"><i class="fa-solid fa-utensils"></i> {{ foods|length }} dish{{ 'es' if foods|length != 1 }}</span>
+    {% if cart_count > 0 %}
+      <a href="{{ url_for('cart') }}" class="banner-pill cta">
+        <i class="fa-solid fa-bag-shopping"></i> {{ cart_count }} in cart &rarr;
+      </a>
+    {% endif %}
+  </div>
+</section>
+
+<div class="filter-bar">
+  <div class="chips">
+    <a href="{{ url_for('menu', q=q) }}" class="chip {{ 'active' if not cat }}">
+      <i class="fa-solid fa-border-all"></i> All
+    </a>
+    {% for c in categories %}
+      <a href="{{ url_for('menu', category=c, q=q) }}" class="chip {{ 'active' if c == cat }}">
+        <i class="fa-solid {{ cat_icons.get(c, 'fa-utensils') }}"></i> {{ c }}
+      </a>
+    {% endfor %}
+  </div>
+  <button type="button" id="avail-toggle" class="chip" aria-pressed="false">
+    <i class="fa-solid fa-circle-check"></i> Available only
+  </button>
+</div>
+
+<div class="search-panel">
+  <form class="search" method="get">
+    <div class="input-icon">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input name="q" value="{{ q }}" placeholder="Search samosa, masala dosa, cold coffee...">
+      {% if q %}
+        <a href="{{ url_for('menu', category=cat) }}" class="clear-q" title="Clear search">&times;</a>
+      {% endif %}
+    </div>
+    <select name="category">
+      <option value="">All Categories</option>
+      {% for c in categories %}<option {{ 'selected' if c == cat }}>{{ c }}</option>{% endfor %}
+    </select>
+    <button class="btn"><i class="fa-solid fa-sliders"></i> Filter</button>
+  </form>
+</div>
+
+<div class="grid" id="menu-grid">
+{% for f in foods %}
+  {% set in_cart = session.get('cart', {}).get(f.food_id|string, 0) %}
+  <div class="card food-card {{ 'is-out' if f.availability != 'Available' }}" data-available="{{ '1' if f.availability == 'Available' else '0' }}">
+    <div class="food-media">
+      {% if f.image %}
+        <img src="{{ url_for('static', filename='images/' + f.image) }}" alt="{{ f.food_name }}">
+      {% else %}
+        <div class="noimg cat-{{ f.category|lower|replace(' ', '-') }}">
+          <div class="noimg-badge">
+            <i class="fa-solid {{ cat_icons.get(f.category, 'fa-utensils') }}"></i>
+          </div>
+        </div>
+      {% endif %}
+      <span class="media-tag">{{ f.category }}</span>
+      {% if f.availability != 'Available' %}
+        <span class="stock-pill">Out of Stock</span>
+      {% elif in_cart > 0 %}
+        <span class="in-cart-pill"><i class="fa-solid fa-check"></i> {{ in_cart }} in cart</span>
+      {% endif %}
+    </div>
+    <div class="food-body">
+      <div class="food-title-row">
+        <h3>{{ f.food_name }}</h3>
+      </div>
+      <p class="food-desc">{{ f.description or 'Prepared fresh at the campus kitchen.' }}</p>
+      <div class="food-foot">
+        <span class="price">₹{{ '%.2f'|format(f.price) }}</span>
+        {% if f.availability == 'Available' %}
+        <form method="post" action="{{ url_for('add_to_cart', food_id=f.food_id) }}" class="add-cart-form">
+          <button class="btn sm"><i class="fa-solid fa-plus"></i> {{ 'Add More' if in_cart > 0 else 'Add' }}</button>
+        </form>
+        {% else %}
+          <button class="btn sm disabled" disabled>Unavailable</button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="card empty-state" style="grid-column: 1 / -1;">
+    <div class="icon-circle"><i class="fa-solid fa-plate-wheat"></i></div>
+    <h3>No dishes matched</h3>
+    <p>Try clearing your search or choosing a different category.</p>
+    <a class="btn" href="{{ url_for('menu') }}">Show Full Menu</a>
+  </div>
+{% endfor %}
+</div>
+
+{% if cart_count > 0 %}
+<div class="floating-cart">
+  <div class="floating-cart-info">
+    <i class="fa-solid fa-bag-shopping"></i>
+    <span>{{ cart_count }} item{{ 's' if cart_count != 1 }} ready in your cart</span>
+  </div>
+  <a href="{{ url_for('cart') }}" class="btn sm">View Cart &amp; Checkout <i class="fa-solid fa-arrow-right"></i></a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const savedY = sessionStorage.getItem('menuScrollY');
+  if (savedY !== null) {
+    window.scrollTo(0, parseInt(savedY, 10) || 0);
+    sessionStorage.removeItem('menuScrollY');
+  }
+  document.querySelectorAll('.add-cart-form').forEach((form) => {
+    form.addEventListener('submit', () => {
+      sessionStorage.setItem('menuScrollY', String(window.scrollY));
+    });
+  });
+
+  const availBtn = document.getElementById('avail-toggle');
+  if (availBtn) {
+    availBtn.addEventListener('click', () => {
+      const active = availBtn.classList.toggle('active');
+      availBtn.setAttribute('aria-pressed', String(active));
+      document.querySelectorAll('#menu-grid .food-card').forEach((card) => {
+        card.style.display = (active && card.dataset.available !== '1') ? 'none' : '';
+      });
+    });
+  }
+</script>
+{% endblock %}

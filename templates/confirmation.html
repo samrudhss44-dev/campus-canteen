@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card form center">
+  <div class="icon-circle" style="background: var(--green-soft); color: var(--green); margin: 0 auto 8px; width: 64px; height: 64px; font-size: 1.8rem;">
+    <i class="fa-solid fa-circle-check"></i>
+  </div>
+  <h2>Order Placed!</h2>
+  <p class="form-sub">Order #{{ order.order_id }} &bull; Pickup at <b>{{ order.pickup_time }}</b></p>
+
+  <div class="table-wrap" style="margin: 8px 0;">
+    <table>
+      <tbody>
+        {% for i in items %}
+        <tr>
+          <td>{{ i.food_name }} &times; {{ i.quantity }}</td>
+          <td class="right price">₹{{ '%.2f'|format(i.price * i.quantity) }}</td>
+        </tr>
+        {% endfor %}
+        <tr>
+          <th>Total</th>
+          <th class="right price">₹{{ '%.2f'|format(order.total_amount) }}</th>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Status: <span class="badge warm">{{ order.order_status }}</span></p>
+  <a class="btn full" href="{{ url_for('my_orders') }}"><i class="fa-solid fa-receipt"></i> Track My Orders</a>
+</div>
+{% endblock %}

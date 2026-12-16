@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="auth-split">
+  {% include "_brand_panel.html" %}
+  <form class="auth-form-card" method="post">
+    <div class="center">
+      <div class="auth-tile"><i class="fa-solid fa-graduation-cap"></i></div>
+      <h2>Student Login</h2>
+      <p class="form-sub">Sign in to browse the menu and pre-order.</p>
+    </div>
+
+    <div class="field">
+      <label for="email">Email</label>
+      <div class="input-icon">
+        <i class="fa-regular fa-envelope"></i>
+        <input id="email" type="email" name="email" placeholder="Enter your email" required>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="password">Password</label>
+      <div class="input-icon">
+        <i class="fa-solid fa-lock"></i>
+        <input id="password" type="password" name="password" placeholder="Enter your password" required>
+        <button type="button" class="pw-toggle" data-toggle-pw aria-label="Toggle password visibility">
+          <i class="fa-regular fa-eye"></i>
+        </button>
+      </div>
+    </div>
+
+    <button class="btn full"><i class="fa-solid fa-right-to-bracket"></i> Login</button>
+    <p class="center subtitle">New here? <a href="{{ url_for('register') }}">Create an account</a></p>
+  </form>
+</div>
+{% endblock %}

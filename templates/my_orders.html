@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>My Orders</h2>
+    <p class="subtitle">Live status refreshes automatically every 30 seconds.</p>
+  </div>
+  <a class="btn sm" href="{{ url_for('menu') }}"><i class="fa-solid fa-plus"></i> New Order</a>
+</div>
+
+{% for o, items in orders %}
+<div class="card wide">
+  <div class="order-head">
+    <div class="order-meta">
+      <b>Order #{{ o.order_id }}</b>
+      <span>&bull;</span>
+      <span><i class="fa-regular fa-calendar"></i> {{ o.created_at }}</span>
+      <span class="badge warm"><i class="fa-regular fa-clock"></i> Pickup {{ o.pickup_time }}</span>
+    </div>
+    <span class="price" style="font-size: 1.15rem;">₹{{ '%.2f'|format(o.total_amount) }}</span>
+  </div>
+
+  <p class="order-items-line">
+    {% for i in items %}{{ i.food_name }} &times; {{ i.quantity }}{{ ', ' if not loop.last }}{% endfor %}
+  </p>
+
+  {% if o.order_status == 'Rejected' %}
+    <span class="badge bad"><i class="fa-solid fa-circle-xmark"></i> Rejected by canteen</span>
+  {% else %}
+    {% set idx = statuses.index(o.order_status) %}
+    <div class="steps">
+      {% for s in statuses %}
+        {% set is_done = loop.index0 < idx or (loop.index0 == idx and s == 'Collected') %}
+        {% set is_curr = loop.index0 == idx and s != 'Collected' %}
+        <div class="step {{ 'done' if is_done else ('current' if is_curr) }}">
+          <span class="step-dot">
+            {% if is_done %}<i class="fa-solid fa-check"></i>
+            {% elif is_curr %}<i class="fa-solid fa-circle-dot"></i>
+            {% else %}{{ loop.index }}{% endif %}
+          </span>
+          <span>{{ s }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="card empty-state">
+  <div class="icon-circle"><i class="fa-solid fa-receipt"></i></div>
+  <h3>No orders yet</h3>
+  <p>Once you place an order, you can track every step right here.</p>
+  <a class="btn" href="{{ url_for('menu') }}">Explore Menu</a>
+</div>
+{% endfor %}
+<script>setTimeout(() => location.reload(), 30000);</script>
+{% endblock %}

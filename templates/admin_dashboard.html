@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Admin Dashboard</h2>
+    <p class="subtitle">Overview of canteen orders and available menu items.</p>
+  </div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <a class="btn" href="{{ url_for('admin_orders') }}"><i class="fa-solid fa-clipboard-list"></i> Manage Orders</a>
+    <a class="btn alt" href="{{ url_for('admin_foods') }}"><i class="fa-solid fa-burger"></i> Manage Food Items</a>
+  </div>
+</div>
+
+<div class="grid three">
+  <div class="card stat-card">
+    <div class="icon-circle"><i class="fa-solid fa-receipt"></i></div>
+    <div class="stat-value">{{ stats.total }}</div>
+    <p class="stat-label">Total Orders</p>
+  </div>
+  <div class="card stat-card">
+    <div class="icon-circle" style="background: #ffedd5; color: #ea580c;"><i class="fa-solid fa-hourglass-half"></i></div>
+    <div class="stat-value">{{ stats.pending }}</div>
+    <p class="stat-label">Pending Orders</p>
+  </div>
+  <div class="card stat-card">
+    <div class="icon-circle" style="background: var(--green-soft); color: var(--green);"><i class="fa-solid fa-utensils"></i></div>
+    <div class="stat-value">{{ stats.foods }}</div>
+    <p class="stat-label">Available Food Items</p>
+  </div>
+</div>
+{% endblock %}

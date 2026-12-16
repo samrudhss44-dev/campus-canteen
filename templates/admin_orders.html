@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>Manage Orders</h2>
+    <p class="subtitle">Review incoming pre-orders and update preparation status.</p>
+  </div>
+  <span class="badge">{{ orders|length }} order{{ 's' if orders|length != 1 }}</span>
+</div>
+
+{% for o, items in orders %}
+<div class="card wide">
+  <div class="order-head">
+    <div class="order-meta">
+      <b>Order #{{ o.order_id }}</b>
+      <span>&bull;</span>
+      <span>{{ o.name }} ({{ o.email }})</span>
+      <span>&bull;</span>
+      <span>{{ o.created_at }}</span>
+      <span class="badge warm"><i class="fa-regular fa-clock"></i> Pickup {{ o.pickup_time }}</span>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <span class="price" style="font-size:1.15rem;">₹{{ '%.2f'|format(o.total_amount) }}</span>
+      <span class="badge {{ 'bad' if o.order_status == 'Rejected' else ('good' if o.order_status == 'Collected') }}">{{ o.order_status }}</span>
+    </div>
+  </div>
+
+  <ul class="plain" style="margin: 0 0 14px;">
+    {% for i in items %}
+      <li>{{ i.food_name }} &times; {{ i.quantity }} <span class="subtitle">(₹{{ '%.2f'|format(i.price) }} each)</span></li>
+    {% endfor %}
+  </ul>
+
+  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+    <form method="post" action="{{ url_for('update_status', order_id=o.order_id) }}" class="inline" style="display:inline-flex; gap:8px; align-items:center;">
+      <select name="status" style="padding:7px 12px; font-size:0.86rem;">
+        {% for s in statuses + ['Rejected'] %}<option {{ 'selected' if s == o.order_status }}>{{ s }}</option>{% endfor %}
+      </select>
+      <button class="btn sm">Update</button>
+    </form>
+    {% if o.order_status == 'Pending' %}
+    <form method="post" action="{{ url_for('update_status', order_id=o.order_id) }}" class="inline">
+      <input type="hidden" name="status" value="Accepted">
+      <button class="sm green-btn"><i class="fa-solid fa-check"></i> Accept</button>
+    </form>
+    <form method="post" action="{{ url_for('update_status', order_id=o.order_id) }}" class="inline">
+      <input type="hidden" name="status" value="Rejected">
+      <button class="sm red-btn"><i class="fa-solid fa-xmark"></i> Reject</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<div class="card empty-state">
+  <div class="icon-circle"><i class="fa-solid fa-clipboard-check"></i></div>
+  <h3>No orders yet</h3>
+  <p>Student orders will appear here as soon as they are placed.</p>
+</div>
+{% endfor %}
+{% endblock %}
