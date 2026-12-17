@@ -67,12 +67,24 @@
       <input id="pickup_time" type="time" name="pickup_time" required>
     </div>
 
-    <div class="counter-note">
-      <i class="fa-solid fa-wallet"></i>
-      <span>Pay at the canteen counter upon collection.</span>
+    <div class="field">
+      <label for="payment_method">Payment mode</label>
+      <select id="payment_method" name="payment_method">
+        <option value="Counter">Cash at Counter (on pickup)</option>
+        <option value="UPI">UPI at Counter (on pickup)</option>
+      </select>
     </div>
 
-    <button class="btn full"><i class="fa-solid fa-check"></i> Place Order &bull; ₹{{ '%.2f'|format(total) }}</button>
+    <div class="counter-note">
+      <i class="fa-solid fa-ticket"></i>
+      <span>You'll get a 4-digit Pickup Token to show &amp; pay at the counter.</span>
+    </div>
+
+    {% if not canteen_open %}
+      <button type="button" class="btn full disabled" disabled><i class="fa-solid fa-store-slash"></i> Canteen Currently Closed</button>
+    {% else %}
+      <button class="btn full"><i class="fa-solid fa-check"></i> Place Order &bull; ₹{{ '%.2f'|format(total) }}</button>
+    {% endif %}
   </form>
 </div>
 {% else %}

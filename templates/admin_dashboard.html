@@ -3,29 +3,77 @@
 <div class="page-head">
   <div>
     <h2>Admin Dashboard</h2>
-    <p class="subtitle">Overview of canteen orders and available menu items.</p>
+    <p class="subtitle">Daily revenue, canteen store status, and live kitchen overview.</p>
   </div>
-  <div style="display:flex; gap:10px; flex-wrap:wrap;">
-    <a class="btn" href="{{ url_for('admin_orders') }}"><i class="fa-solid fa-clipboard-list"></i> Manage Orders</a>
-    <a class="btn alt" href="{{ url_for('admin_foods') }}"><i class="fa-solid fa-burger"></i> Manage Food Items</a>
+  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+    <form method="post" action="{{ url_for('toggle_canteen_open') }}" class="inline">
+      <button class="chip {{ 'active' if canteen_open }}" title="Toggle student ordering Open or Closed">
+        <i class="fa-solid {{ 'fa-store' if canteen_open else 'fa-store-slash' }}"></i>
+        Canteen: {{ 'OPEN' if canteen_open else 'CLOSED' }}
+      </button>
+    </form>
+    <a class="btn alt sm" href="{{ url_for('export_sales') }}"><i class="fa-solid fa-file-csv"></i> Export Sales CSV</a>
+    <a class="btn sm" href="{{ url_for('admin_orders') }}"><i class="fa-solid fa-clipboard-list"></i> Manage Orders</a>
+    <a class="btn alt sm" href="{{ url_for('admin_foods') }}"><i class="fa-solid fa-burger"></i> Food Items</a>
   </div>
 </div>
 
-<div class="grid three">
-  <div class="card stat-card">
-    <div class="icon-circle"><i class="fa-solid fa-receipt"></i></div>
-    <div class="stat-value">{{ stats.total }}</div>
-    <p class="stat-label">Total Orders</p>
+<div id="live-region">
+  <div class="grid four">
+    <div class="card stat-card">
+      <div class="icon-circle" style="background: var(--green-soft); color: var(--green);"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+      <div class="stat-value">₹{{ '%.0f'|format(stats.today_revenue) }}</div>
+      <p class="stat-label">Today's Revenue</p>
+      <p class="stat-sub">₹{{ '%.0f'|format(stats.paid_today) }} collected &bull; ₹{{ '%.0f'|format(stats.total_revenue) }} all-time</p>
+    </div>
+    <div class="card stat-card">
+      <div class="icon-circle"><i class="fa-solid fa-receipt"></i></div>
+      <div class="stat-value">{{ stats.today_orders }}</div>
+      <p class="stat-label">Today's Orders</p>
+      <p class="stat-sub">{{ stats.total }} total orders all-time</p>
+    </div>
+    <div class="card stat-card">
+      <div class="icon-circle" style="background: #ffedd5; color: #ea580c;"><i class="fa-solid fa-hourglass-half"></i></div>
+      <div class="stat-value">{{ stats.pending }}</div>
+      <p class="stat-label">Pending Orders</p>
+      <p class="stat-sub">Awaiting kitchen confirmation</p>
+    </div>
+    <div class="card stat-card">
+      <div class="icon-circle" style="background: var(--green-soft); color: var(--green);"><i class="fa-solid fa-utensils"></i></div>
+      <div class="stat-value">{{ stats.foods }}</div>
+      <p class="stat-label">Available Food Items</p>
+      <p class="stat-sub">Canteen is {{ 'Open' if canteen_open else 'Closed' }}</p>
+    </div>
   </div>
-  <div class="card stat-card">
-    <div class="icon-circle" style="background: #ffedd5; color: #ea580c;"><i class="fa-solid fa-hourglass-half"></i></div>
-    <div class="stat-value">{{ stats.pending }}</div>
-    <p class="stat-label">Pending Orders</p>
-  </div>
-  <div class="card stat-card">
-    <div class="icon-circle" style="background: var(--green-soft); color: var(--green);"><i class="fa-solid fa-utensils"></i></div>
-    <div class="stat-value">{{ stats.foods }}</div>
-    <p class="stat-label">Available Food Items</p>
+
+  <div class="card wide" style="margin-top: 22px;">
+    <div class="order-head" style="margin-bottom: 10px;">
+      <div class="order-meta">
+        <b><i class="fa-solid fa-fire" style="color: var(--orange);"></i> Top Selling Dishes</b>
+      </div>
+      <span class="badge">Top {{ top_items|length }}</span>
+    </div>
+    {% if top_items %}
+    <div class="table-wrap" style="margin: 0; box-shadow: none;">
+      <table>
+        <thead>
+          <tr><th>Dish</th><th>Category</th><th>Qty Sold</th><th class="right">Revenue</th></tr>
+        </thead>
+        <tbody>
+        {% for item in top_items %}
+          <tr>
+            <td><b>{{ item.food_name }}</b></td>
+            <td><span class="tag">{{ item.category }}</span></td>
+            <td><b>{{ item.qty_sold }}</b></td>
+            <td class="right price">₹{{ '%.2f'|format(item.revenue) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="subtitle">Sales insights will appear here as soon as students place orders.</p>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

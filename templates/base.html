@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body style="--bg-photo: url('{{ url_for('static', filename='images/canteen-bg.jpg') }}');">
+<body data-user-role="{{ session.role or '' }}" style="--bg-photo: url('{{ url_for('static', filename='images/canteen-bg.jpg') }}');">
 <header class="navbar">
   <nav class="nav-inner">
     <a class="brand" href="{{ url_for('menu') if session.role == 'student' else (url_for('admin_dashboard') if session.role == 'admin' else url_for('index')) }}">
@@ -24,6 +24,9 @@
       <span class="brand-wordmark">
         <span class="ink-dark">College</span> <span class="ink-orange">Canteen</span>
       </span>
+      {% if not canteen_open %}
+        <span class="badge bad" style="margin-left:4px;"><i class="fa-solid fa-door-closed"></i> Closed</span>
+      {% endif %}
     </a>
     <div class="links">
     {% if session.role == 'student' %}
@@ -37,9 +40,6 @@
         <i class="fa-solid fa-bag-shopping"></i> Cart
         <span class="cart-badge">{{ cart_count }}</span>
       </a>
-      <a href="{{ url_for('logout') }}" class="nav-logout" title="Logout">
-        <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
-      </a>
     {% elif session.role == 'admin' %}
       <a href="{{ url_for('admin_dashboard') }}" class="{{ 'active' if request.endpoint == 'admin_dashboard' }}">
         <i class="fa-solid fa-chart-pie"></i> Dashboard
@@ -49,9 +49,7 @@
       </a>
       <a href="{{ url_for('admin_orders') }}" class="{{ 'active' if request.endpoint == 'admin_orders' }}">
         <i class="fa-solid fa-clipboard-list"></i> Orders
-      </a>
-      <a href="{{ url_for('logout') }}" class="nav-logout">
-        <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+        <span class="nav-count {{ '' if pending_orders > 0 else 'is-zero' }}" id="admin-pending-badge">{{ pending_orders }}</span>
       </a>
     {% else %}
       <a href="{{ url_for('login') }}" class="{{ 'active' if request.endpoint == 'login' }}">Student Login</a>
@@ -60,23 +58,50 @@
         <i class="fa-solid fa-user-shield"></i> Admin
       </a>
     {% endif %}
+
+    {% if session.role in ['student', 'admin'] %}
+      <div class="notif-wrap">
+        <button type="button" class="nav-bell" id="notif-bell" aria-label="Notifications" aria-expanded="false" title="Notifications">
+          <i class="fa-regular fa-bell"></i>
+          <span class="bell-dot" id="bell-dot" hidden></span>
+        </button>
+        <div class="notif-dropdown" id="notif-dropdown" hidden>
+          <div class="notif-drop-head">
+            <span><i class="fa-solid fa-bell"></i> Notifications</span>
+            <div class="notif-drop-controls">
+              <button type="button" class="notif-ctrl-btn" id="sound-toggle" title="Toggle alert sound">
+                <i class="fa-solid fa-volume-high"></i>
+              </button>
+              <button type="button" class="notif-ctrl-btn" id="desktop-toggle" title="Enable browser popup alerts">
+                <i class="fa-regular fa-window-restore"></i>
+              </button>
+            </div>
+          </div>
+          <div class="notif-drop-list" id="notif-history">
+            <div class="notif-empty">No recent notifications yet.</div>
+          </div>
+        </div>
+      </div>
+      <a href="{{ url_for('logout') }}" class="nav-logout" title="Logout">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+      </a>
+    {% endif %}
     </div>
   </nav>
 </header>
 
-{% with messages = get_flashed_messages() %}
-  {% if messages %}
-  <div class="toast-stack" id="toast-stack">
-    {% for m in messages %}
-      <div class="flash" role="status">
-        <span class="flash-icon"><i class="fa-solid fa-circle-check"></i></span>
+<div class="toast-stack" id="toast-stack" aria-live="polite">
+  {% for m in get_flashed_messages() %}
+    <div class="flash kind-info" role="status" data-autohide="4500">
+      <span class="flash-icon"><i class="fa-solid fa-circle-check"></i></span>
+      <div class="flash-body">
         <span class="flash-text">{{ m }}</span>
-        <button type="button" class="flash-close" onclick="this.parentElement.remove()" aria-label="Dismiss">&times;</button>
       </div>
-    {% endfor %}
-  </div>
-  {% endif %}
-{% endwith %}
+      <button type="button" class="flash-close" onclick="dismissToast(this.parentElement)" aria-label="Dismiss">&times;</button>
+      <span class="toast-bar"></span>
+    </div>
+  {% endfor %}
+</div>
 
 <main class="container">
   {% block content %}{% endblock %}
@@ -87,12 +112,29 @@
 </footer>
 
 <script>
-  setTimeout(() => {
-    document.querySelectorAll('#toast-stack .flash').forEach((el) => {
-      el.classList.add('hiding');
-      setTimeout(() => el.remove(), 260);
+  function dismissToast(el) {
+    if (!el || el.classList.contains('hiding')) return;
+    el.classList.add('hiding');
+    setTimeout(() => el.remove(), 260);
+  }
+
+  function scheduleToastAutoHide(el, ms) {
+    if (!ms) return;
+    el.style.setProperty('--toast-ms', ms + 'ms');
+    let timer = setTimeout(() => dismissToast(el), ms);
+    el.addEventListener('mouseenter', () => {
+      clearTimeout(timer);
+      el.classList.add('paused');
     });
-  }, 3800);
+    el.addEventListener('mouseleave', () => {
+      el.classList.remove('paused');
+      timer = setTimeout(() => dismissToast(el), 1800);
+    });
+  }
+
+  document.querySelectorAll('#toast-stack .flash').forEach((el) => {
+    scheduleToastAutoHide(el, parseInt(el.dataset.autohide || '4500', 10));
+  });
 
   document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -105,6 +147,261 @@
       icon.classList.toggle('fa-eye-slash', show);
     });
   });
+
+  (function initNotifications() {
+    const role = document.body.dataset.userRole;
+    if (!role) return;
+
+    const stack = document.getElementById('toast-stack');
+    const bellBtn = document.getElementById('notif-bell');
+    const bellDot = document.getElementById('bell-dot');
+    const dropdown = document.getElementById('notif-dropdown');
+    const historyEl = document.getElementById('notif-history');
+    const soundBtn = document.getElementById('sound-toggle');
+    const desktopBtn = document.getElementById('desktop-toggle');
+    const pendingBadge = document.getElementById('admin-pending-badge');
+    const shownIds = new Set();
+    let soundEnabled = localStorage.getItem('canteenSound') !== 'off';
+
+    const iconMap = {
+      order: 'fa-bell-concierge',
+      success: 'fa-circle-check',
+      ready: 'fa-bag-shopping',
+      status: 'fa-fire-burner',
+      food: 'fa-utensils',
+      warning: 'fa-triangle-exclamation',
+      danger: 'fa-circle-xmark',
+      info: 'fa-circle-info'
+    };
+
+    function updateSoundBtn() {
+      if (!soundBtn) return;
+      soundBtn.classList.toggle('is-muted', !soundEnabled);
+      soundBtn.innerHTML = soundEnabled
+        ? '<i class="fa-solid fa-volume-high"></i>'
+        : '<i class="fa-solid fa-volume-xmark"></i>';
+    }
+
+    function updateDesktopBtn() {
+      if (!desktopBtn || !('Notification' in window)) return;
+      const granted = Notification.permission === 'granted';
+      desktopBtn.classList.toggle('is-active', granted);
+      desktopBtn.title = granted ? 'Browser popup alerts enabled' : 'Enable browser popup alerts';
+    }
+
+    function playChime(kind) {
+      if (!soundEnabled) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const now = ctx.currentTime;
+        const notes = kind === 'danger' ? [440, 330] : [587.33, 880];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.09, now + idx * 0.11 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.24);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.11);
+          osc.stop(now + idx * 0.11 + 0.26);
+        });
+      } catch (_) {}
+    }
+
+    function showLivePopup(n) {
+      if (!stack || shownIds.has(n.notif_id)) return;
+      shownIds.add(n.notif_id);
+
+      const kind = n.kind || 'info';
+      const el = document.createElement('div');
+      el.className = `flash notif-popup kind-${kind}`;
+      el.setAttribute('role', 'status');
+
+      const iconWrap = document.createElement('span');
+      iconWrap.className = 'flash-icon';
+      iconWrap.innerHTML = `<i class="fa-solid ${iconMap[kind] || 'fa-bell'}"></i>`;
+
+      const body = document.createElement('div');
+      body.className = 'flash-body';
+
+      const headRow = document.createElement('div');
+      headRow.className = 'flash-title-row';
+      const titleEl = document.createElement('strong');
+      titleEl.className = 'flash-title';
+      titleEl.textContent = n.title || 'Update';
+      const tagEl = document.createElement('span');
+      tagEl.className = 'flash-time';
+      tagEl.textContent = 'Just now';
+      headRow.append(titleEl, tagEl);
+
+      const msgEl = document.createElement('div');
+      msgEl.className = 'flash-text';
+      msgEl.textContent = n.message || '';
+
+      body.append(headRow, msgEl);
+
+      if (n.link) {
+        const linkEl = document.createElement('a');
+        linkEl.className = 'flash-action';
+        linkEl.href = n.link;
+        linkEl.innerHTML = 'Open <i class="fa-solid fa-arrow-right"></i>';
+        body.appendChild(linkEl);
+      }
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'flash-close';
+      closeBtn.setAttribute('aria-label', 'Dismiss');
+      closeBtn.innerHTML = '&times;';
+      closeBtn.addEventListener('click', () => dismissToast(el));
+
+      const bar = document.createElement('span');
+      bar.className = 'toast-bar';
+
+      el.append(iconWrap, body, closeBtn, bar);
+      stack.prepend(el);
+      scheduleToastAutoHide(el, 6800);
+
+      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+        try {
+          const bn = new Notification(n.title, { body: n.message });
+          if (n.link) bn.onclick = () => { window.focus(); window.location.href = n.link; };
+        } catch (_) {}
+      }
+    }
+
+    function renderHistory(items) {
+      if (!historyEl) return;
+      historyEl.innerHTML = '';
+      if (!items || !items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'notif-empty';
+        empty.textContent = 'No recent notifications yet.';
+        historyEl.appendChild(empty);
+        return;
+      }
+      items.forEach((n) => {
+        const row = document.createElement(n.link ? 'a' : 'div');
+        row.className = `notif-item kind-${n.kind || 'info'}`;
+        if (n.link) row.href = n.link;
+
+        const ic = document.createElement('span');
+        ic.className = 'notif-item-ic';
+        ic.innerHTML = `<i class="fa-solid ${iconMap[n.kind] || 'fa-bell'}"></i>`;
+
+        const txt = document.createElement('div');
+        txt.className = 'notif-item-body';
+        const t = document.createElement('strong');
+        t.textContent = n.title;
+        const m = document.createElement('span');
+        m.textContent = n.message;
+        txt.append(t, m);
+
+        row.append(ic, txt);
+        historyEl.appendChild(row);
+      });
+    }
+
+    async function refreshLiveRegion() {
+      const target = document.getElementById('live-region');
+      if (!target) return;
+      const activeEl = document.activeElement;
+      const activeTag = activeEl ? activeEl.tagName : '';
+      if (['SELECT', 'TEXTAREA'].includes(activeTag)) return;
+      if (activeTag === 'INPUT' && activeEl.type !== 'checkbox') return;
+      const checkedIds = new Set(
+        Array.from(target.querySelectorAll('.order-check:checked')).map((cb) => cb.value)
+      );
+      try {
+        const res = await fetch(window.location.href, { headers: { 'X-Requested-With': 'live-sync' } });
+        if (!res.ok) return;
+        const html = await res.text();
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const next = doc.getElementById('live-region');
+        if (next) {
+          target.innerHTML = next.innerHTML;
+          if (checkedIds.size) {
+            target.querySelectorAll('.order-check').forEach((cb) => {
+              if (checkedIds.has(cb.value)) cb.checked = true;
+            });
+          }
+          document.dispatchEvent(new CustomEvent('live-region-updated'));
+        }
+      } catch (_) {}
+    }
+
+    async function pollNotifications(isInitial) {
+      try {
+        const res = await fetch('{{ url_for("api_notifications") }}', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (pendingBadge && typeof data.pending_orders === 'number') {
+          pendingBadge.textContent = data.pending_orders;
+          pendingBadge.classList.toggle('is-zero', data.pending_orders === 0);
+        }
+
+        if (data.notifications && data.notifications.length) {
+          if (bellBtn) {
+            bellBtn.classList.remove('bell-ring');
+            void bellBtn.offsetWidth;
+            bellBtn.classList.add('bell-ring');
+          }
+          if (bellDot && (!dropdown || dropdown.hidden)) bellDot.hidden = false;
+          data.notifications.forEach((n) => showLivePopup(n));
+          playChime(data.notifications[0].kind);
+          if (!isInitial) refreshLiveRegion();
+        }
+        renderHistory(data.recent || []);
+      } catch (_) {}
+    }
+
+    if (bellBtn && dropdown) {
+      bellBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const opening = dropdown.hidden;
+        dropdown.hidden = !opening;
+        bellBtn.setAttribute('aria-expanded', String(opening));
+        if (opening && bellDot) bellDot.hidden = true;
+      });
+      document.addEventListener('click', (e) => {
+        if (!dropdown.hidden && !dropdown.contains(e.target) && !bellBtn.contains(e.target)) {
+          dropdown.hidden = true;
+          bellBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
+    if (soundBtn) {
+      updateSoundBtn();
+      soundBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        localStorage.setItem('canteenSound', soundEnabled ? 'on' : 'off');
+        updateSoundBtn();
+        if (soundEnabled) playChime('success');
+      });
+    }
+
+    if (desktopBtn) {
+      updateDesktopBtn();
+      desktopBtn.addEventListener('click', async () => {
+        if (!('Notification' in window)) return;
+        await Notification.requestPermission();
+        updateDesktopBtn();
+      });
+    }
+
+    setTimeout(() => pollNotifications(true), 180);
+    setInterval(() => pollNotifications(false), 2500);
+    if (document.getElementById('live-region')) {
+      setInterval(refreshLiveRegion, 15000);
+    }
+  })();
 </script>
 {% block scripts %}{% endblock %}
 </body>

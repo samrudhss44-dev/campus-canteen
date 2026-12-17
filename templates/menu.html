@@ -50,7 +50,18 @@
   </form>
 </div>
 
-<div class="grid" id="menu-grid">
+<div id="live-region">
+{% if not canteen_open %}
+<div class="closed-banner glass">
+  <div class="closed-icon"><i class="fa-solid fa-store-slash"></i></div>
+  <div>
+    <strong>Canteen is currently closed</strong>
+    <p>You can still browse today's menu, and ordering will resume as soon as the counter reopens.</p>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid">
 {% for f in foods %}
   {% set in_cart = session.get('cart', {}).get(f.food_id|string, 0) %}
   <div class="card food-card {{ 'is-out' if f.availability != 'Available' }}" data-available="{{ '1' if f.availability == 'Available' else '0' }}">
@@ -78,7 +89,9 @@
       <p class="food-desc">{{ f.description or 'Prepared fresh at the campus kitchen.' }}</p>
       <div class="food-foot">
         <span class="price">₹{{ '%.2f'|format(f.price) }}</span>
-        {% if f.availability == 'Available' %}
+        {% if not canteen_open %}
+          <button class="btn sm disabled" disabled>Canteen Closed</button>
+        {% elif f.availability == 'Available' %}
         <form method="post" action="{{ url_for('add_to_cart', food_id=f.food_id) }}" class="add-cart-form">
           <button class="btn sm"><i class="fa-solid fa-plus"></i> {{ 'Add More' if in_cart > 0 else 'Add' }}</button>
         </form>
@@ -96,6 +109,7 @@
     <a class="btn" href="{{ url_for('menu') }}">Show Full Menu</a>
   </div>
 {% endfor %}
+</div>
 </div>
 
 {% if cart_count > 0 %}
@@ -116,21 +130,27 @@
     window.scrollTo(0, parseInt(savedY, 10) || 0);
     sessionStorage.removeItem('menuScrollY');
   }
-  document.querySelectorAll('.add-cart-form').forEach((form) => {
-    form.addEventListener('submit', () => {
+  document.addEventListener('submit', (e) => {
+    if (e.target && e.target.classList.contains('add-cart-form')) {
       sessionStorage.setItem('menuScrollY', String(window.scrollY));
-    });
+    }
   });
 
   const availBtn = document.getElementById('avail-toggle');
+  function applyAvailFilter() {
+    if (!availBtn) return;
+    const active = availBtn.classList.contains('active');
+    document.querySelectorAll('#live-region .food-card').forEach((card) => {
+      card.style.display = (active && card.dataset.available !== '1') ? 'none' : '';
+    });
+  }
   if (availBtn) {
     availBtn.addEventListener('click', () => {
       const active = availBtn.classList.toggle('active');
       availBtn.setAttribute('aria-pressed', String(active));
-      document.querySelectorAll('#menu-grid .food-card').forEach((card) => {
-        card.style.display = (active && card.dataset.available !== '1') ? 'none' : '';
-      });
+      applyAvailFilter();
     });
+    document.addEventListener('live-region-updated', applyAvailFilter);
   }
 </script>
 {% endblock %}

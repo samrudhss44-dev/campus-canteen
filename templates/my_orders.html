@@ -3,19 +3,27 @@
 <div class="page-head">
   <div>
     <h2>My Orders</h2>
-    <p class="subtitle">Live status refreshes automatically every 30 seconds.</p>
+    <p class="subtitle">Live status updates automatically with instant popup alerts.</p>
   </div>
   <a class="btn sm" href="{{ url_for('menu') }}"><i class="fa-solid fa-plus"></i> New Order</a>
 </div>
 
+<div id="live-region">
 {% for o, items in orders %}
 <div class="card wide">
   <div class="order-head">
     <div class="order-meta">
       <b>Order #{{ o.order_id }}</b>
+      {% if o.pickup_token %}
+        <span class="token-pill"><i class="fa-solid fa-ticket"></i> Token {{ o.pickup_token }}</span>
+      {% endif %}
       <span>&bull;</span>
       <span><i class="fa-regular fa-calendar"></i> {{ o.created_at }}</span>
       <span class="badge warm"><i class="fa-regular fa-clock"></i> Pickup {{ o.pickup_time }}</span>
+      <span class="badge {{ 'good' if o.payment_status == 'Paid' else '' }}">
+        <i class="fa-solid {{ 'fa-circle-check' if o.payment_status == 'Paid' else 'fa-wallet' }}"></i>
+        {{ o.payment_status or 'Unpaid' }} ({{ o.payment_method or 'Counter' }})
+      </span>
     </div>
     <span class="price" style="font-size: 1.15rem;">₹{{ '%.2f'|format(o.total_amount) }}</span>
   </div>
@@ -52,5 +60,5 @@
   <a class="btn" href="{{ url_for('menu') }}">Explore Menu</a>
 </div>
 {% endfor %}
-<script>setTimeout(() => location.reload(), 30000);</script>
+</div>
 {% endblock %}

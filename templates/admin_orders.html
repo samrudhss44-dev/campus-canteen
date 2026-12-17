@@ -1,25 +1,169 @@
 {% extends "base.html" %}
 {% block content %}
+<div id="live-region">
 <div class="page-head">
   <div>
     <h2>Manage Orders</h2>
-    <p class="subtitle">Review incoming pre-orders and update preparation status.</p>
+    <p class="subtitle">Kitchen prep totals, bulk updates, pickup tokens, and payment verification.</p>
   </div>
-  <span class="badge">{{ orders|length }} order{{ 's' if orders|length != 1 }}</span>
+  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+    <form method="post" action="{{ url_for('toggle_canteen_open') }}" class="inline">
+      <button class="chip {{ 'active' if canteen_open }}" title="Toggle student ordering Open or Closed">
+        <i class="fa-solid {{ 'fa-store' if canteen_open else 'fa-store-slash' }}"></i>
+        Canteen: {{ 'OPEN' if canteen_open else 'CLOSED' }}
+      </button>
+    </form>
+    <form method="post" action="{{ url_for('toggle_auto_accept') }}" class="inline">
+      <input type="hidden" name="filter_status" value="{{ status_filter }}">
+      <input type="hidden" name="filter_q" value="{{ q }}">
+      <input type="hidden" name="filter_pickup" value="{{ pickup }}">
+      <button class="chip {{ 'active' if auto_accept }}" title="Automatically mark new student orders as Accepted">
+        <i class="fa-solid {{ 'fa-bolt' if auto_accept else 'fa-pause' }}"></i>
+        Auto-Accept: {{ 'ON' if auto_accept else 'OFF' }}
+      </button>
+    </form>
+    <span class="badge">{{ orders|length }} shown &bull; {{ total_orders }} total</span>
+  </div>
 </div>
 
+<!-- Status Filter Tabs -->
+<div class="chips" style="margin-bottom: 14px;">
+  <a href="{{ url_for('admin_orders', q=q, pickup=pickup) }}" class="chip {{ 'active' if not status_filter }}">
+    All ({{ total_orders }})
+  </a>
+  {% for s in statuses + ['Rejected'] %}
+    <a href="{{ url_for('admin_orders', status=s, q=q, pickup=pickup) }}" class="chip {{ 'active' if status_filter == s }}">
+      {{ s }} ({{ counts.get(s, 0) }})
+    </a>
+  {% endfor %}
+</div>
+
+<!-- Search, Pickup Filter & 1-Click Stage Batch Actions -->
+<div class="search-panel">
+  <form class="search" method="get" action="{{ url_for('admin_orders') }}">
+    {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+    <div class="input-icon">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input name="q" value="{{ q }}" placeholder="Search by Order #, Token, or student name/email...">
+      {% if q %}
+        <a href="{{ url_for('admin_orders', status=status_filter, pickup=pickup) }}" class="clear-q" title="Clear">&times;</a>
+      {% endif %}
+    </div>
+    <select name="pickup">
+      <option value="">All Pickup Slots</option>
+      {% for slot in pickup_slots %}
+        <option value="{{ slot }}" {{ 'selected' if slot == pickup }}>Pickup {{ slot }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn"><i class="fa-solid fa-sliders"></i> Filter</button>
+  </form>
+
+  {% set stage_batches = [
+    ('Pending', 'Accepted', 'fa-check-double', 'Accept All Pending', 'green-btn'),
+    ('Accepted', 'Preparing', 'fa-fire-burner', 'Prepare All Accepted', ''),
+    ('Preparing', 'Ready', 'fa-bag-shopping', 'Mark All Ready', 'green-btn'),
+    ('Ready', 'Collected', 'fa-box-open', 'Collect All Ready', '')
+  ] %}
+  {% if counts['Pending'] or counts['Accepted'] or counts['Preparing'] or counts['Ready'] %}
+  <div class="quick-batch-row">
+    <span class="batch-label"><i class="fa-solid fa-bolt"></i> Quick 1-Click Batch:</span>
+    {% for from_s, to_s, icon, label, cls in stage_batches %}
+      {% if counts[from_s] > 0 %}
+      <form method="post" action="{{ url_for('bulk_update_status') }}" class="inline">
+        <input type="hidden" name="from_status" value="{{ from_s }}">
+        <input type="hidden" name="status" value="{{ to_s }}">
+        <input type="hidden" name="filter_status" value="{{ status_filter }}">
+        <input type="hidden" name="filter_q" value="{{ q }}">
+        <input type="hidden" name="filter_pickup" value="{{ pickup }}">
+        <button class="sm {{ cls }}" title="Move all {{ from_s }} orders to {{ to_s }}">
+          <i class="fa-solid {{ icon }}"></i> {{ label }} ({{ counts[from_s] }})
+        </button>
+      </form>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- Kitchen Prep Summary (Accepted & Preparing) -->
+{% if prep_items or counts['Pending'] > 0 %}
+<div class="card wide prep-summary">
+  <div class="prep-head">
+    <span class="batch-label"><i class="fa-solid fa-kitchen-set"></i> Kitchen Prep Summary (Accepted &amp; Preparing{{ ' • Pickup ' + pickup if pickup }})</span>
+    {% if prep_items %}
+      <span class="badge">{{ prep_items|sum(attribute='total_qty') }} items to cook</span>
+    {% endif %}
+  </div>
+  {% if prep_items %}
+    <div class="prep-chips">
+      {% for item in prep_items %}
+        <div class="prep-chip">
+          <b>{{ item.food_name }}</b>
+          <span class="prep-qty">&times; {{ item.total_qty }}</span>
+          <span class="prep-sub">({{ item.accepted_qty }} Acc &bull; {{ item.preparing_qty }} Prep)</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="subtitle" style="margin-top:6px;">Accept pending orders to view combined dish quantities to cook.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if orders %}
+<!-- Multi-Select Bulk Action Bar -->
+<form id="bulk-order-form" method="post" action="{{ url_for('bulk_update_status') }}" class="bulk-bar glass">
+  <input type="hidden" name="filter_status" value="{{ status_filter }}">
+  <input type="hidden" name="filter_q" value="{{ q }}">
+  <input type="hidden" name="filter_pickup" value="{{ pickup }}">
+  <label class="select-all-label">
+    <input type="checkbox" id="select-all-orders">
+    <span>Select All ({{ orders|length }})</span>
+  </label>
+  <span class="badge warm" id="selected-count">0 selected</span>
+  <div class="bulk-actions-right">
+    <select name="status" required style="padding:7px 12px; font-size:0.86rem;">
+      {% for s in statuses + ['Rejected'] %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn sm" id="bulk-apply-btn" disabled>
+      <i class="fa-solid fa-layer-group"></i> Update Selected
+    </button>
+  </div>
+</form>
+{% endif %}
+
+{% set next_stage = {
+  'Pending': ('Accepted', 'Accept', 'fa-check', 'green-btn'),
+  'Accepted': ('Preparing', 'Start Preparing', 'fa-fire-burner', ''),
+  'Preparing': ('Ready', 'Mark Ready', 'fa-bag-shopping', 'green-btn'),
+  'Ready': ('Collected', 'Mark Collected', 'fa-box-open', 'green-btn')
+} %}
+
 {% for o, items in orders %}
-<div class="card wide">
+<div class="card wide order-card-admin">
   <div class="order-head">
     <div class="order-meta">
+      <input type="checkbox" class="order-check" form="bulk-order-form" name="order_ids" value="{{ o.order_id }}" aria-label="Select Order #{{ o.order_id }}">
       <b>Order #{{ o.order_id }}</b>
+      {% if o.pickup_token %}
+        <span class="token-pill"><i class="fa-solid fa-ticket"></i> {{ o.pickup_token }}</span>
+      {% endif %}
       <span>&bull;</span>
       <span>{{ o.name }} ({{ o.email }})</span>
       <span>&bull;</span>
       <span>{{ o.created_at }}</span>
       <span class="badge warm"><i class="fa-regular fa-clock"></i> Pickup {{ o.pickup_time }}</span>
     </div>
-    <div style="display:flex; align-items:center; gap:10px;">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <form method="post" action="{{ url_for('toggle_payment', order_id=o.order_id) }}" class="inline">
+        <input type="hidden" name="filter_status" value="{{ status_filter }}">
+        <input type="hidden" name="filter_q" value="{{ q }}">
+        <input type="hidden" name="filter_pickup" value="{{ pickup }}">
+        <button class="sm {{ 'green-btn' if o.payment_status == 'Paid' else '' }}" title="Click to toggle Paid / Unpaid">
+          <i class="fa-solid {{ 'fa-circle-check' if o.payment_status == 'Paid' else 'fa-wallet' }}"></i>
+          {{ 'Paid' if o.payment_status == 'Paid' else 'Mark Paid (' + (o.payment_method or 'Counter') + ')' }}
+        </button>
+      </form>
       <span class="price" style="font-size:1.15rem;">₹{{ '%.2f'|format(o.total_amount) }}</span>
       <span class="badge {{ 'bad' if o.order_status == 'Rejected' else ('good' if o.order_status == 'Collected') }}">{{ o.order_status }}</span>
     </div>
@@ -32,29 +176,78 @@
   </ul>
 
   <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-    <form method="post" action="{{ url_for('update_status', order_id=o.order_id) }}" class="inline" style="display:inline-flex; gap:8px; align-items:center;">
+    {% if o.order_status in next_stage %}
+      {% set nxt_status, nxt_label, nxt_icon, nxt_cls = next_stage[o.order_status] %}
+      <form method="post" action="{{ url_for('update_status', order_id=o.order_id) }}" class="inline">
+        <input type="hidden" name="status" value="{{ nxt_status }}">
+        <input type="hidden" name="filter_status" value="{{ status_filter }}">
+        <input type="hidden" name="filter_q" value="{{ q }}">
+        <input type="hidden" name="filter_pickup" value="{{ pickup }}">
+        <button class="{{ 'sm ' + nxt_cls if nxt_cls else 'btn sm' }}"><i class="fa-solid {{ nxt_icon }}"></i> {{ nxt_label }}</button>
+      </form>
+    {% endif %}
+    {% if o.order_status == 'Pending' %}
+      <form method="post" action="{{ url_for('update_status', order_id=o.order_id) }}" class="inline">
+        <input type="hidden" name="status" value="Rejected">
+        <input type="hidden" name="filter_status" value="{{ status_filter }}">
+        <input type="hidden" name="filter_q" value="{{ q }}">
+        <input type="hidden" name="filter_pickup" value="{{ pickup }}">
+        <button class="sm red-btn"><i class="fa-solid fa-xmark"></i> Reject</button>
+      </form>
+    {% endif %}
+    <form method="post" action="{{ url_for('update_status', order_id=o.order_id) }}" class="inline" style="display:inline-flex; gap:8px; align-items:center; margin-left:auto;">
+      <input type="hidden" name="filter_status" value="{{ status_filter }}">
+      <input type="hidden" name="filter_q" value="{{ q }}">
+      <input type="hidden" name="filter_pickup" value="{{ pickup }}">
       <select name="status" style="padding:7px 12px; font-size:0.86rem;">
         {% for s in statuses + ['Rejected'] %}<option {{ 'selected' if s == o.order_status }}>{{ s }}</option>{% endfor %}
       </select>
-      <button class="btn sm">Update</button>
+      <button class="sm">Update</button>
     </form>
-    {% if o.order_status == 'Pending' %}
-    <form method="post" action="{{ url_for('update_status', order_id=o.order_id) }}" class="inline">
-      <input type="hidden" name="status" value="Accepted">
-      <button class="sm green-btn"><i class="fa-solid fa-check"></i> Accept</button>
-    </form>
-    <form method="post" action="{{ url_for('update_status', order_id=o.order_id) }}" class="inline">
-      <input type="hidden" name="status" value="Rejected">
-      <button class="sm red-btn"><i class="fa-solid fa-xmark"></i> Reject</button>
-    </form>
-    {% endif %}
   </div>
 </div>
 {% else %}
 <div class="card empty-state">
   <div class="icon-circle"><i class="fa-solid fa-clipboard-check"></i></div>
-  <h3>No orders yet</h3>
-  <p>Student orders will appear here as soon as they are placed.</p>
+  <h3>No orders found</h3>
+  <p>Try switching the status tab or clearing your search filter.</p>
+  {% if status_filter or q or pickup %}
+    <a class="btn sm" href="{{ url_for('admin_orders') }}">Show All Orders</a>
+  {% endif %}
 </div>
 {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function syncBulkState() {
+    const allChecks = Array.from(document.querySelectorAll('#live-region .order-check'));
+    const checked = allChecks.filter((cb) => cb.checked);
+    const selectAll = document.getElementById('select-all-orders');
+    const countEl = document.getElementById('selected-count');
+    const applyBtn = document.getElementById('bulk-apply-btn');
+
+    if (countEl) countEl.textContent = `${checked.length} selected`;
+    if (applyBtn) applyBtn.disabled = checked.length === 0;
+    if (selectAll) {
+      selectAll.checked = allChecks.length > 0 && checked.length === allChecks.length;
+      selectAll.indeterminate = checked.length > 0 && checked.length < allChecks.length;
+    }
+  }
+
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'select-all-orders') {
+      document.querySelectorAll('#live-region .order-check').forEach((cb) => {
+        cb.checked = e.target.checked;
+      });
+      syncBulkState();
+    } else if (e.target && e.target.classList.contains('order-check')) {
+      syncBulkState();
+    }
+  });
+
+  document.addEventListener('live-region-updated', syncBulkState);
+  syncBulkState();
+</script>
 {% endblock %}
